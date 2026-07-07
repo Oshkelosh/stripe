@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+
+{% block title %}Stripe Settings{% endblock %}
+
+{% block content %}
+<h1>Stripe Payment Gateway</h1>
+
+<div class="card">
+    <h2>Configuration</h2>
+    {% if config %}
+    <div class="alert alert--info" style="margin-bottom:1em;">
+        <strong>Status:</strong> {% if addon and addon.is_enabled %}Enabled{% else %}Disabled{% endif %}
+    </div>
+    {% endif %}
+
+    <form method="post" action="/admin/payments/stripe/save" class="form">
+        {{ csrf_field() }}
+        <div class="form-group">
+            <label for="secret_key">Secret Key</label>
+            <input type="password" id="secret_key" name="secret_key"
+                   value="{{ config.get('secret_key', '') }}"
+                   placeholder="sk_live_..." />
+            <small>Starts with <code>sk_live_</code> or <code>sk_test_</code></small>
+        </div>
+
+        <div class="form-group">
+            <label for="publishable_key">Publishable Key</label>
+            <input type="text" id="publishable_key" name="publishable_key"
+                   value="{{ config.get('publishable_key', '') }}"
+                   placeholder="pk_live_..." />
+            <small>Starts with <code>pk_live_</code> or <code>pk_test_</code></small>
+        </div>
+
+        <div class="form-group">
+            <label for="webhook_secret">Webhook Signing Secret</label>
+            <input type="password" id="webhook_secret" name="webhook_secret"
+                   value="{{ config.get('webhook_secret', '') }}"
+                   placeholder="whsec_..." />
+            <small>Starts with <code>whsec_</code></small>
+        </div>
+
+        <div class="alert alert--info" style="margin-bottom:1em;">
+            Checkout redirects use your <a href="/admin/settings">Site URL</a> automatically
+            (<code>/orders/&lt;id&gt;?payment=return</code> and <code>/checkout</code>).
+            Clear override fields below to use automatic URLs.
+        </div>
+
+        <details style="margin-bottom:1em;">
+            <summary>Advanced redirect URL overrides</summary>
+            <div class="form-group" style="margin-top:1em;">
+                <label for="success_url">Success URL override</label>
+                <input type="text" id="success_url" name="success_url"
+                       value="{{ config.get('success_url', '') }}"
+                       placeholder="Leave blank for automatic URL" />
+            </div>
+            <div class="form-group">
+                <label for="cancel_url">Cancel URL override</label>
+                <input type="text" id="cancel_url" name="cancel_url"
+                       value="{{ config.get('cancel_url', '') }}"
+                       placeholder="Leave blank for automatic URL" />
+            </div>
+        </details>
+
+        <div class="form-group">
+            <label>
+                <input type="checkbox" name="is_enabled" {% if addon and addon.is_enabled %}checked{% endif %} />
+                Enable this payment processor
+            </label>
+            <small>Only one payment processor can be active at a time.</small>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn--primary">Save Configuration</button>
+        </div>
+    </form>
+</div>
+
+<div class="card" style="margin-top:1.5em;">
+    <h2>Webhook Endpoint</h2>
+    <p>Configure this URL in your Stripe Dashboard:</p>
+    <code>{{ request.base_url }}api/v1/payments/stripe/webhook</code>
+</div>
+
+<div class="card" style="margin-top:1.5em;">
+    <h2>API Endpoints</h2>
+    <table class="table">
+        <thead>
+            <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/v1/payments/stripe/checkout</code></td>
+                <td>Create a checkout session</td>
+            </tr>
+            <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/v1/payments/stripe/webhook</code></td>
+                <td>Stripe webhook handler</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+{% endblock %}
