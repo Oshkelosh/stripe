@@ -6,14 +6,21 @@ Supports checkout sessions, payment confirmation, refunds, and webhooks.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Mapping
 
 import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, SecretStr
 
 from app.addons.payments.base import PaymentAddon
-from app.addons.payments.helpers import effective_redirect_url, extract_order_id, mock_checkout
+from app.addons.payments.helpers import (
+    create_payment_error,
+    effective_redirect_url,
+    extract_order_id,
+    header_get,
+    mock_checkout,
+    verify_stripe_signature,
+)
 from schemas.payment import PaymentWebhookOutcome
 from app.addons.log import info, warning
 from app.addons.config_serialization import dump_addon_config
@@ -156,7 +163,7 @@ class StripeAddon(PaymentAddon):
                 }
         except Exception as exc:
             warning("Stripe", "create_payment error: {}", exc)
-            return mock_checkout("stripe", order_id, amount, currency)
+            return create_payment_error("stripe", exc, order_id)
 
     async def confirm_payment(self, payment_id: str) -> Dict[str, Any]:
         try:
@@ -227,6 +234,19 @@ class StripeAddon(PaymentAddon):
 
     def webhook_signature_header(self) -> str:
         return "stripe-signature"
+
+    async def verify_webhook(
+        self,
+        *,
+        headers: Mapping[str, str],
+        body: bytes,
+    ) -> bool:
+        """Verify the Stripe-Signature header against the configured webhook secret."""
+        if not self._webhook_secret:
+            warning("Stripe", "verify_webhook skipped: webhook secret not configured")
+            return False
+        header = header_get(headers, "stripe-signature")
+        return verify_stripe_signature(self._webhook_secret, body, header)
 
     def webhook_event_id(self, payload: Dict[str, Any]) -> str:
         value = payload.get("id")
